@@ -1,5 +1,8 @@
 package lab1.exception;
 
+import lombok.Getter;
+
+@Getter
 public class ProductAlreadyExistsException extends RuntimeException {
 
     private final String productName;
@@ -9,13 +12,5 @@ public class ProductAlreadyExistsException extends RuntimeException {
         super("Product '" + productName + "' already exists in category '" + categoryName + "'.");
         this.productName = productName;
         this.categoryName = categoryName;
-    }
-
-    public String getProductName() {
-        return productName;
-    }
-
-    public String getCategoryName() {
-        return categoryName;
     }
 }

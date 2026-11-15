@@ -2,141 +2,153 @@ package lab1.service;
 
 import lab1.domain.Category;
 import lab1.domain.Product;
-import lab1.exception.ResourceNotFoundException;
+import lab1.exception.CategoryNotFoundException;
+import lab1.exception.ProductAlreadyExistsException;
+import lab1.exception.ProductNotFoundException;
+import lab1.repository.ProductRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
+@ExtendWith(MockitoExtension.class)
 class ProductServiceTest {
 
+    @Mock
+    private ProductRepository productRepository;
+
+    @Mock
+    private CategoryService categoryService;
+
+    @InjectMocks
     private ProductService productService;
+
+    private Category food;
 
     @BeforeEach
     void setUp() {
-        productService = new ProductService();
+        food = new Category(1L, "Food", "Space food");
     }
 
-    private static Product product(String name, String price, String categoryName) {
-        Category category = new Category();
-        category.setName(categoryName);
-
+    private static Product product(Long id, String name) {
         Product product = new Product();
+        product.setId(id);
         product.setName(name);
-        product.setDescription("Product for cosmic cats");
-        product.setPrice(new BigDecimal(price));
-        product.setInStock(true);
-        product.setCategory(category);
+        product.setPrice(new BigDecimal("19.99"));
+        product.setCategory(new Category(null, "Food", null));
         return product;
     }
 
     @Test
-    void shouldStartWithMockProducts() {
-        List<Product> products = productService.getAllProducts();
+    void createProductShouldResolveCategoryAndIgnoreIdFromRequest() {
+        when(categoryService.getCategoryByName("Food")).thenReturn(food);
+        when(productRepository.findByNameAndCategoryName("Star Tuna", "Food")).thenReturn(Optional.empty());
+        when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        assertEquals(3, products.size());
-        assertEquals("Star Tuna", products.get(0).getName());
+        Product created = productService.createProduct(product(777L, "Star Tuna"));
+
+        assertNull(created.getId());
+        assertSame(food, created.getCategory());
+        verify(productRepository).save(created);
     }
 
     @Test
-    void getAllProductsShouldBeSortedById() {
-        List<Product> products = productService.getAllProducts();
+    void createProductShouldRejectDuplicateNameInCategory() {
+        when(categoryService.getCategoryByName("Food")).thenReturn(food);
+        when(productRepository.findByNameAndCategoryName("Star Tuna", "Food"))
+                .thenReturn(Optional.of(product(1L, "Star Tuna")));
 
-        for (int i = 1; i < products.size(); i++) {
-            assertTrue(products.get(i - 1).getId() < products.get(i).getId());
-        }
+        assertThrows(ProductAlreadyExistsException.class, () -> productService.createProduct(product(null, "Star Tuna")));
+        verify(productRepository, never()).save(any());
     }
 
     @Test
-    void createProductShouldAssignNewIdAndCategoryFromCatalog() {
-        Product created = productService.createProduct(product("Comet Bowl", "15.00", "toys"));
+    void createProductShouldPropagateUnknownCategory() {
+        when(categoryService.getCategoryByName("Food")).thenThrow(new CategoryNotFoundException("Food"));
 
-        assertEquals(4L, created.getId());
-        assertEquals("Toys", created.getCategory().getName());
-        assertNotNull(created.getCategory().getId());
-        assertEquals(4, productService.getAllProducts().size());
+        assertThrows(CategoryNotFoundException.class, () -> productService.createProduct(product(null, "Star Tuna")));
+        verifyNoInteractions(productRepository);
     }
 
     @Test
-    void createProductShouldIgnoreIdFromRequest() {
-        Product product = product("Comet Bowl", "15.00", "Toys");
-        product.setId(777L);
+    void getProductsShouldReturnRequestedPageWithTotal() {
+        List<Product> content = List.of(product(3L, "Comet Ball"));
+        when(productRepository.findPage(1, 2)).thenReturn(content);
+        when(productRepository.count()).thenReturn(3L);
 
-        Product created = productService.createProduct(product);
+        PageResult<Product> page = productService.getProducts(1, 2);
 
-        assertEquals(4L, created.getId());
-        assertThrows(ResourceNotFoundException.class, () -> productService.getProductById(777L));
+        assertEquals(content, page.content());
+        assertEquals(1, page.page());
+        assertEquals(2, page.size());
+        assertEquals(3L, page.totalElements());
     }
 
     @Test
-    void createProductShouldThrowWhenCategoryNotFound() {
-        Product product = product("Comet Bowl", "15.00", "Unknown");
+    void getProductByIdShouldReturnProduct() {
+        Product product = product(1L, "Star Tuna");
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
 
-        assertThrows(ResourceNotFoundException.class, () -> productService.createProduct(product));
-        assertEquals(3, productService.getAllProducts().size());
-    }
-
-    @Test
-    void createProductShouldThrowWhenCategoryNameIsNull() {
-        Product product = product("Comet Bowl", "15.00", null);
-
-        assertThrows(ResourceNotFoundException.class, () -> productService.createProduct(product));
-    }
-
-    @Test
-    void getProductByIdShouldReturnProductWhenFound() {
-        Product product = productService.getProductById(1L);
-
-        assertEquals("Star Tuna", product.getName());
-        assertEquals(0, new BigDecimal("19.99").compareTo(product.getPrice()));
+        assertSame(product, productService.getProductById(1L));
     }
 
     @Test
     void getProductByIdShouldThrowWhenNotFound() {
-        ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class,
-                () -> productService.getProductById(999L));
+        when(productRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertEquals("Product with id 999 not found.", ex.getMessage());
+        ProductNotFoundException ex = assertThrows(ProductNotFoundException.class,
+                () -> productService.getProductById(999L));
+        assertEquals(999L, ex.getProductId());
     }
 
     @Test
-    void updateProductShouldReplaceFieldsAndKeepPathId() {
-        Product changes = product("Comet Tuna", "25.00", "Food");
-        changes.setId(12345L);
+    void updateProductShouldKeepPathIdAndResolveCategory() {
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product(1L, "Star Tuna")));
+        when(categoryService.getCategoryByName("Food")).thenReturn(food);
+        when(productRepository.findByNameAndCategoryName("Star Tuna", "Food"))
+                .thenReturn(Optional.of(product(1L, "Star Tuna")));
+        when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Product updated = productService.updateProduct(1L, changes);
+        Product updated = productService.updateProduct(1L, product(555L, "Star Tuna"));
 
         assertEquals(1L, updated.getId());
-        assertEquals("Comet Tuna", productService.getProductById(1L).getName());
-        assertEquals(3, productService.getAllProducts().size());
+        assertSame(food, updated.getCategory());
+    }
+
+    @Test
+    void updateProductShouldRejectNameOfAnotherProduct() {
+        when(productRepository.findById(2L)).thenReturn(Optional.of(product(2L, "Galaxy Milk")));
+        when(categoryService.getCategoryByName("Food")).thenReturn(food);
+        when(productRepository.findByNameAndCategoryName("Star Tuna", "Food"))
+                .thenReturn(Optional.of(product(1L, "Star Tuna")));
+
+        assertThrows(ProductAlreadyExistsException.class,
+                () -> productService.updateProduct(2L, product(null, "Star Tuna")));
+        verify(productRepository, never()).save(any());
     }
 
     @Test
     void updateProductShouldThrowWhenProductNotFound() {
-        Product changes = product("Comet Tuna", "25.00", "Food");
+        when(productRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class, () -> productService.updateProduct(999L, changes));
+        assertThrows(ProductNotFoundException.class, () -> productService.updateProduct(999L, product(null, "Star Tuna")));
+        verifyNoInteractions(categoryService);
     }
 
     @Test
-    void updateProductShouldThrowWhenCategoryNotFound() {
-        Product changes = product("Comet Tuna", "25.00", "Unknown");
+    void deleteProductShouldDelegateToRepository() {
+        productService.deleteProduct(1L);
 
-        assertThrows(ResourceNotFoundException.class, () -> productService.updateProduct(1L, changes));
-        assertEquals("Star Tuna", productService.getProductById(1L).getName());
-    }
-
-    @Test
-    void deleteProductShouldRemoveExistingProduct() {
-        assertTrue(productService.deleteProduct(1L));
-        assertThrows(ResourceNotFoundException.class, () -> productService.getProductById(1L));
-    }
-
-    @Test
-    void deleteProductShouldReturnFalseWhenNotFound() {
-        assertFalse(productService.deleteProduct(999L));
+        verify(productRepository).deleteById(1L);
     }
 }

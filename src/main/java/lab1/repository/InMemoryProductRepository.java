@@ -31,10 +31,10 @@ public class InMemoryProductRepository implements ProductRepository {
     }
 
     @Override
-    public List<Product> findPage(long offset, int limit) {
+    public List<Product> findPage(int page, int size) {
         return products.values().stream()
-                .skip(offset)
-                .limit(limit)
+                .skip((long) page * size)
+                .limit(size)
                 .toList();
     }
 

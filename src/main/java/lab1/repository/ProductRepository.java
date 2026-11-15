@@ -15,8 +15,8 @@ public interface ProductRepository {
 
     Optional<Product> findById(Long id);
 
-    /** Products ordered by id ascending, so pages are stable between requests. */
-    List<Product> findPage(long offset, int limit);
+    /** One page of products ordered by id ascending, so pages are stable between requests. */
+    List<Product> findPage(int page, int size);
 
     long count();
 

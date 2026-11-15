@@ -28,7 +28,7 @@ public class ProductService {
 
     public PageResult<Product> getProducts(int page, int size) {
         return new PageResult<>(
-                productRepository.findPage((long) page * size, size),
+                productRepository.findPage(page, size),
                 page,
                 size,
                 productRepository.count());
