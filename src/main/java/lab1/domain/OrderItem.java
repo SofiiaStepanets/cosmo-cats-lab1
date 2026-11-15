@@ -1,14 +1,18 @@
 package lab1.domain;
 
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
 import java.math.BigDecimal;
 
+@Getter
+@NoArgsConstructor
+@Setter
 public class OrderItem {
 
     private Product product;
     private int quantity;
-
-    public OrderItem() {
-    }
 
     public OrderItem(Product product, int quantity) {
         this.product = product;
@@ -17,21 +21,5 @@ public class OrderItem {
 
     public BigDecimal getSubtotal() {
         return product.getPrice().multiply(BigDecimal.valueOf(quantity));
-    }
-
-    public Product getProduct() {
-        return product;
-    }
-
-    public void setProduct(Product product) {
-        this.product = product;
-    }
-
-    public int getQuantity() {
-        return quantity;
-    }
-
-    public void setQuantity(int quantity) {
-        this.quantity = quantity;
     }
 }

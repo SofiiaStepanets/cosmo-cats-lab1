@@ -1,5 +1,8 @@
 package lab1.exception;
 
+import lombok.Getter;
+
+@Getter
 public class DeliveryInfoNotFoundException extends RuntimeException {
 
     private final Long orderId;
@@ -7,9 +10,5 @@ public class DeliveryInfoNotFoundException extends RuntimeException {
     public DeliveryInfoNotFoundException(Long orderId) {
         super("Delivery information for order " + orderId + " not found.");
         this.orderId = orderId;
-    }
-
-    public Long getOrderId() {
-        return orderId;
     }
 }

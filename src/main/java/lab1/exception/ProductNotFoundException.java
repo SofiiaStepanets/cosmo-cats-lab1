@@ -1,5 +1,8 @@
 package lab1.exception;
 
+import lombok.Getter;
+
+@Getter
 public class ProductNotFoundException extends RuntimeException {
 
     private final Long productId;
@@ -7,9 +10,5 @@ public class ProductNotFoundException extends RuntimeException {
     public ProductNotFoundException(Long productId) {
         super("Product with id " + productId + " not found.");
         this.productId = productId;
-    }
-
-    public Long getProductId() {
-        return productId;
     }
 }
