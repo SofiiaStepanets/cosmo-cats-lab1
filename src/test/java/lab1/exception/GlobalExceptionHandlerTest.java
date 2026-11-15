@@ -4,6 +4,7 @@ import lab1.controller.ProductController;
 import lab1.dto.ProductDetailsDTO;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -79,5 +80,24 @@ class GlobalExceptionHandlerTest {
         ProductAlreadyExistsException duplicate = new ProductAlreadyExistsException("Star Cat", "Food");
         assertEquals("Star Cat", duplicate.getProductName());
         assertEquals("Food", duplicate.getCategoryName());
+    }
+
+    @Test
+    void databaseRelatedProblemsShouldMapToSpecificStatuses() {
+        assertEquals(409, handler.handleCategoryInUse(new CategoryInUseException(3L)).getStatus());
+        assertEquals(404, handler.handleOrderNotFound(new OrderNotFoundException("abc")).getStatus());
+        ProblemDetail conflict = handler.handleDataConflict(new DataIntegrityViolationException("duplicate key secret"));
+        assertEquals(409, conflict.getStatus());
+        assertFalse(conflict.getDetail().contains("secret"));
+    }
+
+    @Test
+    void notFoundExceptionsShouldBuildTheirOwnMessages() {
+        assertEquals("Category with id 4 not found.", new CategoryNotFoundException(4L).getMessage());
+        assertEquals(4L, new CategoryNotFoundException(4L).getCategoryId());
+        assertEquals("Order with id 9 not found.", new OrderNotFoundException(9L).getMessage());
+        assertEquals(9L, new OrderNotFoundException(9L).getOrderId());
+        assertEquals("abc", new OrderNotFoundException("abc").getNaturalOrderId());
+        assertEquals(3L, new CategoryInUseException(3L).getCategoryId());
     }
 }

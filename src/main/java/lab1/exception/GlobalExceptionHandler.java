@@ -2,6 +2,7 @@ package lab1.exception;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -76,6 +77,22 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(CategoryAlreadyExistsException.class)
     public ProblemDetail handleCategoryAlreadyExists(CategoryAlreadyExistsException ex) {
         return problem(HttpStatus.CONFLICT, "category-already-exists", "Category already exists", ex.getMessage());
+    }
+
+    @ExceptionHandler(CategoryInUseException.class)
+    public ProblemDetail handleCategoryInUse(CategoryInUseException ex) {
+        return problem(HttpStatus.CONFLICT, "category-in-use", "Category in use", ex.getMessage());
+    }
+
+    @ExceptionHandler(OrderNotFoundException.class)
+    public ProblemDetail handleOrderNotFound(OrderNotFoundException ex) {
+        return problem(HttpStatus.NOT_FOUND, "order-not-found", "Order not found", ex.getMessage());
+    }
+
+    /** Last line of defence for DB constraints (e.g. a concurrent insert of the same product name). */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataConflict(DataIntegrityViolationException ex) {
+        return problem(HttpStatus.CONFLICT, "conflict", "Data conflict", "Request violates data constraints.");
     }
 
     @ExceptionHandler(DeliveryInfoNotFoundException.class)
