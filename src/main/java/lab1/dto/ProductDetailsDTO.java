@@ -12,11 +12,9 @@ import java.math.BigDecimal;
 
 public class ProductDetailsDTO {
 
-    /** Генерує сервер: у відповіді є, з тіла запиту ігнорується. */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long id;
 
-    @NotBlank
     @Size(min = 2, max = 50)
     @CosmicWordCheck
     private String name;

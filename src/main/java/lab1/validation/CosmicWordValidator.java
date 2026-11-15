@@ -12,8 +12,8 @@ public class CosmicWordValidator implements ConstraintValidator<CosmicWordCheck,
 
     @Override
     public boolean isValid(String value, ConstraintValidatorContext context) {
-        if (value == null) {
-            return true; // null перевіряє @NotBlank
+        if (value == null || value.isBlank()) {
+            return false;
         }
         String text = value.toLowerCase(Locale.ROOT);
         return COSMIC_WORDS.stream().anyMatch(text::contains);

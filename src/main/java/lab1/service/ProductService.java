@@ -2,93 +2,62 @@ package lab1.service;
 
 import lab1.domain.Category;
 import lab1.domain.Product;
-import lab1.exception.ResourceNotFoundException;
+import lab1.exception.ProductAlreadyExistsException;
+import lab1.exception.ProductNotFoundException;
+import lab1.repository.ProductRepository;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
-
-/**
- * CRUD над mock-даними в пам'яті. На DB-тижні сховище заміниться на репозиторій,
- * а контракт сервісу залишиться тим самим.
- */
 @Service
 public class ProductService {
 
-    private final Map<Long, Product> products = new ConcurrentHashMap<>();
-    private final Map<String, Category> categories = new ConcurrentHashMap<>();
-    private final AtomicLong idSequence = new AtomicLong();
+    private final ProductRepository productRepository;
+    private final CategoryService categoryService;
 
-    public ProductService() {
-        addCategory(new Category(1L, "Food", "Space food for cats"));
-        addCategory(new Category(2L, "Toys", "Anti-gravity toys"));
-        addCategory(new Category(3L, "Gadgets", "Cosmic gadgets"));
-
-        createProduct(mock("Star Tuna", "Freeze-dried tuna for cats in orbit", "19.99", "Food"));
-        createProduct(mock("Galaxy Milk", "Cosmic milk from the Milky Way", "12.50", "Food"));
-        createProduct(mock("Comet Yarn Ball", "Anti-gravity yarn ball", "24.00", "Toys"));
+    public ProductService(ProductRepository productRepository, CategoryService categoryService) {
+        this.productRepository = productRepository;
+        this.categoryService = categoryService;
     }
 
     public Product createProduct(Product product) {
-        product.setId(idSequence.incrementAndGet());
-        product.setCategory(findCategory(product.getCategory().getName()));
-        products.put(product.getId(), product);
-        return product;
+        Category category = categoryService.getCategoryByName(product.getCategory().getName());
+        ensureNameIsFreeInCategory(product.getName(), category, null);
+        product.setId(null);
+        product.setCategory(category);
+        return productRepository.save(product);
     }
 
-    public List<Product> getAllProducts() {
-        List<Product> result = new ArrayList<>(products.values());
-        result.sort(Comparator.comparing(Product::getId));
-        return result;
+    public PageResult<Product> getProducts(int page, int size) {
+        return new PageResult<>(
+                productRepository.findPage((long) page * size, size),
+                page,
+                size,
+                productRepository.count());
     }
 
     public Product getProductById(Long id) {
-        Product product = products.get(id);
-        if (product == null) {
-            throw new ResourceNotFoundException("Product with id " + id + " not found.");
-        }
-        return product;
+        return productRepository.findById(id)
+                .orElseThrow(() -> new ProductNotFoundException(id));
     }
 
     public Product updateProduct(Long id, Product product) {
         getProductById(id);
-        product.setCategory(findCategory(product.getCategory().getName()));
+        Category category = categoryService.getCategoryByName(product.getCategory().getName());
+        ensureNameIsFreeInCategory(product.getName(), category, id);
         product.setId(id);
-        products.put(id, product);
-        return product;
-    }
-
-    public boolean deleteProduct(Long id) {
-        return products.remove(id) != null;
-    }
-
-    private Category findCategory(String name) {
-        Category category = name == null ? null : categories.get(name.toLowerCase());
-        if (category == null) {
-            throw new ResourceNotFoundException("Category '" + name + "' not found.");
-        }
-        return category;
-    }
-
-    private void addCategory(Category category) {
-        categories.put(category.getName().toLowerCase(), category);
-    }
-
-    private static Product mock(String name, String description, String price, String categoryName) {
-        Category category = new Category();
-        category.setName(categoryName);
-
-        Product product = new Product();
-        product.setName(name);
-        product.setDescription(description);
-        product.setPrice(new BigDecimal(price));
         product.setCategory(category);
-        product.setInStock(true);
-        return product;
+        return productRepository.save(product);
+    }
+
+    /** Idempotent: deleting a product that does not exist leaves the state unchanged. */
+    public void deleteProduct(Long id) {
+        productRepository.deleteById(id);
+    }
+
+    private void ensureNameIsFreeInCategory(String name, Category category, Long currentProductId) {
+        productRepository.findByNameAndCategoryName(name, category.getName())
+                .filter(existing -> !existing.getId().equals(currentProductId))
+                .ifPresent(existing -> {
+                    throw new ProductAlreadyExistsException(name, category.getName());
+                });
     }
 }
