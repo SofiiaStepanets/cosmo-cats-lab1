@@ -1,5 +1,7 @@
 package lab1.controller;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lab1.repository.projection.ProductSalesView;
 import lab1.repository.projection.ProductSummaryView;
 import lab1.service.ReportService;
@@ -18,7 +20,7 @@ public class ReportController {
     }
 
     @GetMapping("/top-products")
-    public List<ProductSalesView> topProducts(@RequestParam(defaultValue = "5") int limit) {
+    public List<ProductSalesView> topProducts(@RequestParam(defaultValue = "5") @Min(1) @Max(100) int limit) {
         return reportService.getTopSellingProducts(limit);
     }
 

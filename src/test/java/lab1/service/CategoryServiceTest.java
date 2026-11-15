@@ -1,7 +1,9 @@
 package lab1.service;
 
 import lab1.domain.Category;
-import lab1.exception.ResourceNotFoundException;
+import lab1.exception.CategoryAlreadyExistsException;
+import lab1.exception.CategoryInUseException;
+import lab1.exception.CategoryNotFoundException;
 import lab1.repository.CategoryRepository;
 import lab1.repository.ProductRepository;
 import org.junit.jupiter.api.Test;
@@ -21,23 +23,46 @@ import static org.mockito.Mockito.*;
 class CategoryServiceTest {
 
     @Mock
-    private ProductRepository productRepository;
+    private CategoryRepository categoryRepository;
 
     @Mock
-    private CategoryRepository categoryRepository;
+    private ProductRepository productRepository;
 
     @InjectMocks
     private CategoryService categoryService;
 
     @Test
-    void createCategoryShouldIgnoreIdAndSave() {
-        Category category = new Category(99L, "Food", "Space food");
+    void createCategoryShouldSaveNewCategoryIgnoringId() {
+        when(categoryRepository.existsByName("Food")).thenReturn(false);
         when(categoryRepository.save(any(Category.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Category created = categoryService.createCategory(category);
+        Category created = categoryService.createCategory(new Category(99L, "Food", "Space food"));
 
         assertNull(created.getId());
-        verify(categoryRepository).save(category);
+        verify(categoryRepository).save(created);
+    }
+
+    @Test
+    void createCategoryShouldRejectExistingName() {
+        when(categoryRepository.existsByName("Food")).thenReturn(true);
+
+        assertThrows(CategoryAlreadyExistsException.class,
+                () -> categoryService.createCategory(new Category(null, "Food", null)));
+        verify(categoryRepository, never()).save(any());
+    }
+
+    @Test
+    void getCategoryByNameAndByIdShouldReturnOrThrow() {
+        Category food = new Category(1L, "Food", null);
+        when(categoryRepository.findByName("Food")).thenReturn(Optional.of(food));
+        when(categoryRepository.findByName("Nope")).thenReturn(Optional.empty());
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(food));
+        when(categoryRepository.findById(9L)).thenReturn(Optional.empty());
+
+        assertSame(food, categoryService.getCategoryByName("Food"));
+        assertSame(food, categoryService.getCategoryById(1L));
+        assertThrows(CategoryNotFoundException.class, () -> categoryService.getCategoryByName("Nope"));
+        assertThrows(CategoryNotFoundException.class, () -> categoryService.getCategoryById(9L));
     }
 
     @Test
@@ -49,62 +74,48 @@ class CategoryServiceTest {
     }
 
     @Test
-    void getCategoryByIdShouldReturnCategory() {
-        Category food = new Category(1L, "Food", null);
-        when(categoryRepository.findById(1L)).thenReturn(Optional.of(food));
-
-        assertSame(food, categoryService.getCategoryById(1L));
-    }
-
-    @Test
-    void getCategoryByIdShouldThrowWhenNotFound() {
-        when(categoryRepository.findById(9L)).thenReturn(Optional.empty());
-
-        assertThrows(ResourceNotFoundException.class, () -> categoryService.getCategoryById(9L));
-    }
-
-    @Test
-    void updateCategoryShouldUsePathId() {
-        when(categoryRepository.findById(1L)).thenReturn(Optional.of(new Category()));
+    void updateCategoryShouldKeepPathIdWhenNameIsUnchanged() {
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(new Category(1L, "Food", null)));
         when(categoryRepository.save(any(Category.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Category updated = categoryService.updateCategory(1L, new Category(5L, "Toys", null));
+        Category updated = categoryService.updateCategory(1L, new Category(5L, "food", "New description"));
 
         assertEquals(1L, updated.getId());
-        assertEquals("Toys", updated.getName());
+        verify(categoryRepository, never()).existsByName(any());
+    }
+
+    @Test
+    void updateCategoryShouldRejectRenameToExistingName() {
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(new Category(1L, "Food", null)));
+        when(categoryRepository.existsByName("Toys")).thenReturn(true);
+
+        assertThrows(CategoryAlreadyExistsException.class,
+                () -> categoryService.updateCategory(1L, new Category(null, "Toys", null)));
+        verify(categoryRepository, never()).save(any());
     }
 
     @Test
     void updateCategoryShouldThrowWhenNotFound() {
         when(categoryRepository.findById(9L)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class,
-                () -> categoryService.updateCategory(9L, new Category()));
-        verify(categoryRepository, never()).save(any());
+        assertThrows(CategoryNotFoundException.class,
+                () -> categoryService.updateCategory(9L, new Category(null, "Toys", null)));
     }
 
     @Test
-    void deleteCategoryShouldNotDeleteWhenItHasProducts() {
+    void deleteCategoryShouldRefuseWhenCategoryHasProducts() {
         when(productRepository.existsByCategoryId(1L)).thenReturn(true);
 
-        assertFalse(categoryService.deleteCategory(1L));
+        assertThrows(CategoryInUseException.class, () -> categoryService.deleteCategory(1L));
         verify(categoryRepository, never()).deleteById(any());
     }
 
     @Test
     void deleteCategoryShouldDeleteEmptyCategory() {
         when(productRepository.existsByCategoryId(1L)).thenReturn(false);
-        when(categoryRepository.existsById(1L)).thenReturn(true);
 
-        assertTrue(categoryService.deleteCategory(1L));
+        categoryService.deleteCategory(1L);
+
         verify(categoryRepository).deleteById(1L);
-    }
-
-    @Test
-    void deleteCategoryShouldReturnFalseWhenNotFound() {
-        when(productRepository.existsByCategoryId(9L)).thenReturn(false);
-        when(categoryRepository.existsById(9L)).thenReturn(false);
-
-        assertFalse(categoryService.deleteCategory(9L));
     }
 }

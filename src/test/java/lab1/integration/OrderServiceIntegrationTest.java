@@ -2,7 +2,8 @@ package lab1.integration;
 
 import java.math.BigDecimal;
 
-import lab1.exception.ResourceNotFoundException;
+import lab1.exception.OrderNotFoundException;
+import lab1.exception.ProductNotFoundException;
 import lab1.domain.Category;
 import lab1.domain.Order;
 import lab1.domain.OrderItem;
@@ -113,7 +114,7 @@ class OrderServiceIntegrationTest extends AbstractMySqlIntegrationTest {
     void createOrderShouldThrowWhenProductDoesNotExist() {
         Order order = order(item(999_999L, 1));
 
-        assertThrows(ResourceNotFoundException.class, () -> orderService.createOrder(order));
+        assertThrows(ProductNotFoundException.class, () -> orderService.createOrder(order));
     }
 
     @Test
@@ -151,7 +152,7 @@ class OrderServiceIntegrationTest extends AbstractMySqlIntegrationTest {
 
     @Test
     void getOrderByIdShouldThrowWhenNotFound() {
-        assertThrows(ResourceNotFoundException.class, () -> orderService.getOrderById(999_999L));
+        assertThrows(OrderNotFoundException.class, () -> orderService.getOrderById(999_999L));
     }
 
     @Test
@@ -166,7 +167,7 @@ class OrderServiceIntegrationTest extends AbstractMySqlIntegrationTest {
 
     @Test
     void getOrderByNaturalIdShouldThrowWhenNotFound() {
-        assertThrows(ResourceNotFoundException.class,
+        assertThrows(OrderNotFoundException.class,
                 () -> orderService.getOrderByNaturalId("no-such-order"));
     }
 
@@ -178,10 +179,9 @@ class OrderServiceIntegrationTest extends AbstractMySqlIntegrationTest {
         flushAndClear();
         assertEquals(2, orderItemRepository.count());
 
-        boolean deleted = orderService.deleteOrder(created.getId());
+        orderService.deleteOrder(created.getId());
         flushAndClear();
 
-        assertTrue(deleted);
         assertFalse(orderRepository.existsById(created.getId()));
         assertEquals(0, orderItemRepository.count());
         // товари при цьому залишаються
@@ -189,8 +189,8 @@ class OrderServiceIntegrationTest extends AbstractMySqlIntegrationTest {
     }
 
     @Test
-    void deleteOrderShouldReturnFalseWhenNotFound() {
-        assertFalse(orderService.deleteOrder(999_999L));
+    void deleteOrderShouldBeIdempotent() {
+        assertDoesNotThrow(() -> orderService.deleteOrder(999_999L));
     }
 
     // ---------- допоміжні методи ----------

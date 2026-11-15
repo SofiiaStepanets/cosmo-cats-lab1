@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-/** Публікує подію order-placed (Avro) у Kafka. Ключ повідомлення — natural id замовлення. */
+/** Publishes the order-placed event (Avro) to Kafka; the message key is the natural order id. */
 @Component
 public class OrderProducer {
 

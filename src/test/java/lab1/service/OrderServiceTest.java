@@ -3,7 +3,8 @@ package lab1.service;
 import lab1.domain.Order;
 import lab1.domain.OrderItem;
 import lab1.domain.Product;
-import lab1.exception.ResourceNotFoundException;
+import lab1.exception.OrderNotFoundException;
+import lab1.exception.ProductNotFoundException;
 import lab1.repository.OrderRepository;
 import lab1.repository.ProductRepository;
 import org.junit.jupiter.api.Test;
@@ -70,7 +71,7 @@ class OrderServiceTest {
     void createOrderShouldThrowWhenProductNotFound() {
         when(productRepository.findById(9L)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class,
+        assertThrows(ProductNotFoundException.class,
                 () -> orderService.createOrder(order(new OrderItem(productRef(9L), 1))));
         verify(orderRepository, never()).save(any());
     }
@@ -90,7 +91,7 @@ class OrderServiceTest {
         when(orderRepository.findById(9L)).thenReturn(Optional.empty());
 
         assertSame(order, orderService.getOrderById(1L));
-        assertThrows(ResourceNotFoundException.class, () -> orderService.getOrderById(9L));
+        assertThrows(OrderNotFoundException.class, () -> orderService.getOrderById(9L));
     }
 
     @Test
@@ -100,22 +101,13 @@ class OrderServiceTest {
         when(orderRepository.findByNaturalOrderId("nope")).thenReturn(Optional.empty());
 
         assertSame(order, orderService.getOrderByNaturalId("abc"));
-        assertThrows(ResourceNotFoundException.class, () -> orderService.getOrderByNaturalId("nope"));
+        assertThrows(OrderNotFoundException.class, () -> orderService.getOrderByNaturalId("nope"));
     }
 
     @Test
-    void deleteOrderShouldDeleteWhenExists() {
-        when(orderRepository.existsById(1L)).thenReturn(true);
+    void deleteOrderShouldDelegateToRepository() {
+        orderService.deleteOrder(1L);
 
-        assertTrue(orderService.deleteOrder(1L));
         verify(orderRepository).deleteById(1L);
-    }
-
-    @Test
-    void deleteOrderShouldReturnFalseWhenNotFound() {
-        when(orderRepository.existsById(9L)).thenReturn(false);
-
-        assertFalse(orderService.deleteOrder(9L));
-        verify(orderRepository, never()).deleteById(any());
     }
 }

@@ -28,7 +28,7 @@ public class OrderController {
         this.orderProducer = orderProducer;
     }
 
-    /** Зберігає замовлення в БД (транзакція), після коміту публікує подію order-placed у Kafka. */
+    /** Saves the order (transaction), then publishes order-placed to Kafka after the commit. */
     @PostMapping
     public ResponseEntity<Map<String, String>> createOrder(@RequestBody @Valid PlaceOrderRequest request) {
         Order saved = orderService.createOrder(toOrder(request));

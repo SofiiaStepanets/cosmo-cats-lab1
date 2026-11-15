@@ -1,6 +1,8 @@
 package lab1.domain;
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.NaturalId;
 
 import java.math.BigDecimal;
@@ -9,6 +11,8 @@ import java.util.List;
 
 @Entity
 @Table(name = "Orders")
+@Getter
+@Setter
 public class Order {
 
     @Id
@@ -16,7 +20,7 @@ public class Order {
     @Column(name = "OrderId")
     private Long id;
 
-    /** Бізнес-ідентифікатор замовлення (UUID), який бачить клієнт замість surrogate id. */
+    /** Business identifier (UUID) shown to clients instead of the surrogate id. */
     @NaturalId
     @Column(name = "NaturalOrderId", nullable = false, unique = true)
     private String naturalOrderId;
@@ -28,29 +32,5 @@ public class Order {
         return items.stream()
                 .map(OrderItem::getSubtotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getNaturalOrderId() {
-        return naturalOrderId;
-    }
-
-    public void setNaturalOrderId(String naturalOrderId) {
-        this.naturalOrderId = naturalOrderId;
-    }
-
-    public List<OrderItem> getItems() {
-        return items;
-    }
-
-    public void setItems(List<OrderItem> items) {
-        this.items = items;
     }
 }

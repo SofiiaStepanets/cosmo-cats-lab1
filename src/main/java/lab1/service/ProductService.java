@@ -2,61 +2,67 @@ package lab1.service;
 
 import lab1.domain.Category;
 import lab1.domain.Product;
-import lab1.exception.ResourceNotFoundException;
-import lab1.repository.CategoryRepository;
+import lab1.exception.ProductAlreadyExistsException;
+import lab1.exception.ProductNotFoundException;
 import lab1.repository.ProductRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Service
 @Transactional(readOnly = true)
 public class ProductService {
 
     private final ProductRepository productRepository;
-    private final CategoryRepository categoryRepository;
+    private final CategoryService categoryService;
 
-    public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository) {
+    public ProductService(ProductRepository productRepository, CategoryService categoryService) {
         this.productRepository = productRepository;
-        this.categoryRepository = categoryRepository;
+        this.categoryService = categoryService;
     }
 
     @Transactional
     public Product createProduct(Product product) {
+        Category category = categoryService.getCategoryByName(product.getCategory().getName());
+        ensureNameIsFreeInCategory(product.getName(), category, null);
         product.setId(null);
-        product.setCategory(findCategory(product.getCategory().getName()));
+        product.setCategory(category);
         return productRepository.save(product);
     }
 
-    public List<Product> getAllProducts() {
-        return productRepository.findAll();
+    public PageResult<Product> getProducts(int page, int size) {
+        return new PageResult<>(
+                productRepository.findPage(page, size),
+                page,
+                size,
+                productRepository.count());
     }
 
     public Product getProductById(Long id) {
         return productRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product with id " + id + " not found."));
+                .orElseThrow(() -> new ProductNotFoundException(id));
     }
 
     @Transactional
     public Product updateProduct(Long id, Product product) {
         getProductById(id);
-        product.setCategory(findCategory(product.getCategory().getName()));
+        Category category = categoryService.getCategoryByName(product.getCategory().getName());
+        ensureNameIsFreeInCategory(product.getName(), category, id);
         product.setId(id);
+        product.setCategory(category);
         return productRepository.save(product);
     }
 
     @Transactional
-    public boolean deleteProduct(Long id) {
-        if (productRepository.existsById(id)) {
-            productRepository.deleteById(id);
-            return true;
-        }
-        return false;
+    /** Idempotent: deleting a product that does not exist leaves the state unchanged. */
+    public void deleteProduct(Long id) {
+        productRepository.deleteById(id);
     }
 
-    private Category findCategory(String name) {
-        return categoryRepository.findByName(name)
-                .orElseThrow(() -> new ResourceNotFoundException("Category '" + name + "' not found."));
+    private void ensureNameIsFreeInCategory(String name, Category category, Long currentProductId) {
+        productRepository.findByNameAndCategoryName(name, category.getName())
+                .filter(existing -> !existing.getId().equals(currentProductId))
+                .ifPresent(existing -> {
+                    throw new ProductAlreadyExistsException(name, category.getName());
+                });
     }
 }

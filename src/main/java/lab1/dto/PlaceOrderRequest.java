@@ -8,7 +8,7 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
 
-/** Тіло POST /api/v1/orders: позиції замовлення та імена котиків, які його роблять. */
+/** Body of POST /api/v1/orders: order items and the names of the cosmic cats placing it. */
 public record PlaceOrderRequest(
         @NotEmpty List<@Valid Item> items,
         @NotEmpty List<@NotBlank String> catsNames) {

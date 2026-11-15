@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/** Отримує order-placed і зберігає замовлення в БД. Повторна доставка не створює дублікат. */
+/** Consumes order-placed and stores the order; redelivery of the same order does not create a duplicate. */
 @Component
 public class OrderConsumer {
 

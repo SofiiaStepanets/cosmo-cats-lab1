@@ -38,14 +38,6 @@ class ReportServiceTest {
     }
 
     @Test
-    void topSellingProductsShouldRejectInvalidLimit() {
-        assertThrows(IllegalArgumentException.class, () -> reportService.getTopSellingProducts(0));
-        assertThrows(IllegalArgumentException.class,
-                () -> reportService.getTopSellingProducts(ReportService.MAX_LIMIT + 1));
-        verify(orderItemRepository, never()).findTopSellingProducts(any());
-    }
-
-    @Test
     void inStockProductsByCategoryShouldDelegateToRepository() {
         List<ProductSummaryView> products = List.of(mock(ProductSummaryView.class));
         when(productRepository.findInStockByCategory("Food")).thenReturn(products);

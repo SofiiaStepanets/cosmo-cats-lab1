@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,7 +27,11 @@ class ReportControllerTest {
     @BeforeEach
     void setUp() {
         reportService = mock(ReportService.class);
+        LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
+        validator.afterPropertiesSet();
+
         mockMvc = MockMvcBuilders.standaloneSetup(new ReportController(reportService))
+                .setValidator(validator)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -58,12 +63,12 @@ class ReportControllerTest {
 
     @Test
     void topProductsShouldReturnBadRequestForInvalidLimit() throws Exception {
-        when(reportService.getTopSellingProducts(0))
-                .thenThrow(new IllegalArgumentException("Limit must be between 1 and 100."));
-
         mockMvc.perform(get("/api/v1/reports/top-products").param("limit", "0"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Limit must be between 1 and 100."));
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("limit")));
+        mockMvc.perform(get("/api/v1/reports/top-products").param("limit", "101"))
+                .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(reportService);
     }
 
     @Test

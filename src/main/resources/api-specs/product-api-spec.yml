@@ -15,7 +15,10 @@ paths:
   /api/v1/products:
     get:
       summary: Get a page of products
-      operationId: getAllProducts
+      description: >
+        Products are always ordered by id ascending, so the same page/size
+        returns the same products between requests (stable pagination).
+      operationId: getProducts
       tags: [Products]
       parameters:
         - $ref: '#/components/parameters/Page'
@@ -56,8 +59,10 @@ paths:
                 $ref: '#/components/schemas/Product'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnknownCategory'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -103,19 +108,22 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnknownCategory'
         '500':
           $ref: '#/components/responses/InternalError'
     delete:
       summary: Delete product
+      description: Idempotent — deleting a product that does not exist also returns 204.
       operationId: deleteProduct
       tags: [Products]
       responses:
         '204':
-          description: Product deleted
+          description: Product deleted (or did not exist)
         '400':
           $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -165,7 +173,7 @@ components:
           type: string
           minLength: 2
           maxLength: 50
-          description: Must contain a cosmic word (star, galaxy or comet), case-insensitive
+          description: Must contain a cosmic word (star, galaxy or comet), case-insensitive; null/blank is invalid
           example: Star Tuna
         description:
           type: string
@@ -238,17 +246,41 @@ components:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
     NotFound:
-      description: Product or category was not found
+      description: Product was not found
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
           example:
-            type: https://cosmo-cats.market/errors/not-found
-            title: Resource not found
+            type: https://cosmo-cats.market/errors/product-not-found
+            title: Product not found
             status: 404
             detail: Product with id 42 not found.
             instance: /api/v1/products/42
+    Conflict:
+      description: A product with the same name already exists in this category
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+          example:
+            type: https://cosmo-cats.market/errors/product-already-exists
+            title: Product already exists
+            status: 409
+            detail: Product 'Star Tuna' already exists in category 'Food'.
+            instance: /api/v1/products
+    UnknownCategory:
+      description: The request references a category that does not exist
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+          example:
+            type: https://cosmo-cats.market/errors/category-not-found
+            title: Category not found
+            status: 422
+            detail: Category 'Unknown' not found.
+            instance: /api/v1/products
     InternalError:
       description: Unexpected server error
       content:
