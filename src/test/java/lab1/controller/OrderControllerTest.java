@@ -4,7 +4,8 @@ import lab1.domain.Order;
 import lab1.domain.OrderItem;
 import lab1.domain.Product;
 import lab1.exception.GlobalExceptionHandler;
-import lab1.exception.ResourceNotFoundException;
+import lab1.exception.OrderNotFoundException;
+import lab1.exception.ProductNotFoundException;
 import lab1.service.OrderService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,7 +65,7 @@ class OrderControllerTest {
     @Test
     void createOrderShouldReturnNotFoundForUnknownProduct() throws Exception {
         when(orderService.createOrder(any(Order.class)))
-                .thenThrow(new ResourceNotFoundException("Product with id 9 not found."));
+                .thenThrow(new ProductNotFoundException(9L));
 
         mockMvc.perform(post("/api/v1/orders")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -86,5 +87,14 @@ class OrderControllerTest {
                 .andExpect(jsonPath("$.items[0].quantity").value(2))
                 .andExpect(jsonPath("$.items[0].subtotal").value(39.98))
                 .andExpect(jsonPath("$.totalAmount").value(39.98));
+    }
+
+    @Test
+    void getOrderShouldReturnNotFoundProblem() throws Exception {
+        when(orderService.getOrderByNaturalId("nope")).thenThrow(new OrderNotFoundException("nope"));
+
+        mockMvc.perform(get("/api/v1/orders/nope"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.type").value("https://cosmo-cats.market/errors/order-not-found"));
     }
 }

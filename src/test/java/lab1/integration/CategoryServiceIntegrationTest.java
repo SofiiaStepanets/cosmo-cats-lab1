@@ -2,7 +2,9 @@ package lab1.integration;
 
 import java.math.BigDecimal;
 
-import lab1.exception.ResourceNotFoundException;
+import lab1.exception.CategoryAlreadyExistsException;
+import lab1.exception.CategoryInUseException;
+import lab1.exception.CategoryNotFoundException;
 import lab1.domain.Category;
 import lab1.domain.Product;
 import lab1.repository.CategoryRepository;
@@ -72,7 +74,7 @@ class CategoryServiceIntegrationTest extends AbstractMySqlIntegrationTest {
 
     @Test
     void getCategoryByIdShouldThrowWhenNotFound() {
-        assertThrows(ResourceNotFoundException.class, () -> categoryService.getCategoryById(999_999L));
+        assertThrows(CategoryNotFoundException.class, () -> categoryService.getCategoryById(999_999L));
     }
 
     @Test
@@ -106,7 +108,7 @@ class CategoryServiceIntegrationTest extends AbstractMySqlIntegrationTest {
     void updateCategoryShouldThrowWhenNotFound() {
         Category changes = category("Cat Food");
 
-        assertThrows(ResourceNotFoundException.class,
+        assertThrows(CategoryNotFoundException.class,
                 () -> categoryService.updateCategory(999_999L, changes));
     }
 
@@ -116,10 +118,9 @@ class CategoryServiceIntegrationTest extends AbstractMySqlIntegrationTest {
     void deleteCategoryShouldRemoveEmptyCategory() {
         Category created = categoryService.createCategory(category("Food"));
 
-        boolean deleted = categoryService.deleteCategory(created.getId());
+        categoryService.deleteCategory(created.getId());
         flushAndClear();
 
-        assertTrue(deleted);
         assertFalse(categoryRepository.existsById(created.getId()));
     }
 
@@ -129,17 +130,25 @@ class CategoryServiceIntegrationTest extends AbstractMySqlIntegrationTest {
         Product product = productRepository.save(product("Star Cat", food));
         flushAndClear();
 
-        boolean deleted = categoryService.deleteCategory(food.getId());
+        assertThrows(CategoryInUseException.class, () -> categoryService.deleteCategory(food.getId()));
         flushAndClear();
 
-        assertFalse(deleted);
         assertTrue(categoryRepository.existsById(food.getId()));
         assertTrue(productRepository.existsById(product.getId()));
     }
 
     @Test
-    void deleteCategoryShouldReturnFalseWhenNotFound() {
-        assertFalse(categoryService.deleteCategory(999_999L));
+    void deleteCategoryShouldBeIdempotent() {
+        assertDoesNotThrow(() -> categoryService.deleteCategory(999_999L));
+    }
+
+    @Test
+    void createCategoryShouldRejectDuplicateName() {
+        categoryService.createCategory(category("Food"));
+        flushAndClear();
+
+        assertThrows(CategoryAlreadyExistsException.class, () -> categoryService.createCategory(category("Food")));
+        assertEquals(1, categoryRepository.count());
     }
 
     @Test

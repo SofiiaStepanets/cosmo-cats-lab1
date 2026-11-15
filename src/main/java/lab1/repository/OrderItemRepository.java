@@ -10,7 +10,7 @@ import java.util.List;
 
 public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
 
-    /** JPQL-звіт: які товари купують найчастіше (GROUP BY + ORDER BY, projection). */
+    /** JPQL report: best-selling products (GROUP BY + ORDER BY, projection). */
     @Query("""
             select oi.product.id as productId,
                    oi.product.name as productName,

@@ -2,11 +2,15 @@ package lab1.integration;
 
 import java.math.BigDecimal;
 
-import lab1.exception.ResourceNotFoundException;
+import lab1.exception.CategoryNotFoundException;
+import lab1.exception.ProductAlreadyExistsException;
+import lab1.exception.ProductNotFoundException;
 import lab1.domain.Category;
 import lab1.domain.Product;
 import lab1.repository.CategoryRepository;
 import lab1.repository.ProductRepository;
+import lab1.service.CategoryService;
+import lab1.service.PageResult;
 import lab1.service.ProductService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,7 +24,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Import(ProductService.class)
+@Import({ProductService.class, CategoryService.class})
 class ProductServiceIntegrationTest extends AbstractMySqlIntegrationTest {
 
     @Autowired
@@ -66,20 +70,37 @@ class ProductServiceIntegrationTest extends AbstractMySqlIntegrationTest {
     void createProductShouldThrowWhenCategoryDoesNotExist() {
         Product product = product("Star Cat", 19.99, "Unknown");
 
-        assertThrows(ResourceNotFoundException.class, () -> productService.createProduct(product));
+        assertThrows(CategoryNotFoundException.class, () -> productService.createProduct(product));
         assertEquals(0, productRepository.count());
+    }
+
+    @Test
+    void createProductShouldRejectSameNameInSameCategory() {
+        productService.createProduct(product("Star Cat", 19.99, "Food"));
+        flushAndClear();
+
+        assertThrows(ProductAlreadyExistsException.class,
+                () -> productService.createProduct(product("Star Cat", 30.00, "Food")));
+        assertEquals(1, productRepository.count());
     }
 
     // ---------- read ----------
 
     @Test
-    void getAllProductsShouldReturnAllSavedProducts() {
-        productService.createProduct(product("Star Cat", 19.99, "Food"));
-        productService.createProduct(product("Galaxy Ball", 9.99, "Toys"));
+    void getProductsShouldReturnPagesOrderedByIdFromDatabase() {
+        Product first = productService.createProduct(product("Star Cat", 19.99, "Food"));
+        Product second = productService.createProduct(product("Galaxy Ball", 9.99, "Toys"));
+        Product third = productService.createProduct(product("Comet Milk", 12.00, "Food"));
+        flushAndClear();
 
-        List<Product> all = productService.getAllProducts();
+        PageResult<Product> firstPage = productService.getProducts(0, 2);
+        PageResult<Product> secondPage = productService.getProducts(1, 2);
 
-        assertEquals(2, all.size());
+        assertEquals(3, firstPage.totalElements());
+        assertEquals(List.of(first.getId(), second.getId()),
+                firstPage.content().stream().map(Product::getId).toList());
+        assertEquals(List.of(third.getId()),
+                secondPage.content().stream().map(Product::getId).toList());
     }
 
     @Test
@@ -94,7 +115,7 @@ class ProductServiceIntegrationTest extends AbstractMySqlIntegrationTest {
 
     @Test
     void getProductByIdShouldThrowWhenNotFound() {
-        assertThrows(ResourceNotFoundException.class, () -> productService.getProductById(999_999L));
+        assertThrows(ProductNotFoundException.class, () -> productService.getProductById(999_999L));
     }
 
     // ---------- update ----------
@@ -120,7 +141,7 @@ class ProductServiceIntegrationTest extends AbstractMySqlIntegrationTest {
     void updateProductShouldThrowWhenProductNotFound() {
         Product changes = product("Comet Cat", 25.00, "Food");
 
-        assertThrows(ResourceNotFoundException.class,
+        assertThrows(ProductNotFoundException.class,
                 () -> productService.updateProduct(999_999L, changes));
     }
 
@@ -129,7 +150,7 @@ class ProductServiceIntegrationTest extends AbstractMySqlIntegrationTest {
         Product created = productService.createProduct(product("Star Cat", 19.99, "Food"));
         Product changes = product("Comet Cat", 25.00, "Unknown");
 
-        assertThrows(ResourceNotFoundException.class,
+        assertThrows(CategoryNotFoundException.class,
                 () -> productService.updateProduct(created.getId(), changes));
     }
 
@@ -139,16 +160,15 @@ class ProductServiceIntegrationTest extends AbstractMySqlIntegrationTest {
     void deleteProductShouldRemoveExistingProduct() {
         Product created = productService.createProduct(product("Star Cat", 19.99, "Food"));
 
-        boolean deleted = productService.deleteProduct(created.getId());
+        productService.deleteProduct(created.getId());
         flushAndClear();
 
-        assertTrue(deleted);
         assertFalse(productRepository.existsById(created.getId()));
     }
 
     @Test
-    void deleteProductShouldReturnFalseWhenNotFound() {
-        assertFalse(productService.deleteProduct(999_999L));
+    void deleteProductShouldBeIdempotent() {
+        assertDoesNotThrow(() -> productService.deleteProduct(999_999L));
     }
 
     // ---------- обмеження з міграцій Liquibase ----------

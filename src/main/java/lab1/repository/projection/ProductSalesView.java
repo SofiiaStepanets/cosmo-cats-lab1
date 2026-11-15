@@ -1,6 +1,6 @@
 package lab1.repository.projection;
 
-/** Projection для звіту комітету: лише id, назва товару та скільки штук продано. */
+/** Report projection: only product id, name and total quantity sold. */
 public interface ProductSalesView {
 
     Long getProductId();
